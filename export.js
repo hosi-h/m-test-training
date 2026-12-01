@@ -147,6 +147,10 @@ function addPersonSheet(wb, r, name) {
     set(row, 2, careSummary(r, g) || '未選択', { border: XL.border, alignment: { wrapText: true } });
     row++;
   });
+  set(row, 1, 'その他の経穴', { font: { bold: true, color: { argb: 'FF5B6560' } }, fill: XL.fill('#F4F7F5'), border: XL.border });
+  ws.mergeCells(row, 2, row, 8);
+  set(row, 2, otherPts(r).join('、') || 'なし', { border: XL.border, alignment: { wrapText: true } });
+  row++;
 }
 
 async function buildWorkbook(list) {

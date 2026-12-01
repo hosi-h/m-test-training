@@ -1,7 +1,7 @@
 // M-Test 検査トレーニング PWA
 'use strict';
 
-const APP_VERSION = 'v1.2';   // 合流（マージ）のたびに上げる。GitHub の版の名前（タグ）と同じにする
+const APP_VERSION = 'v1.3';   // 合流（マージ）のたびに上げる。GitHub の版の名前（タグ）と同じにする
 
 // ---------- 保存領域 ----------
 const store = {
@@ -59,7 +59,8 @@ function newRecord() {
     painAfter: '',   // NRS 0〜10（ケア後の痛み）
     care: [],
     carePoints: {},  // group -> ['太淵', 'その他', ...]
-    careOther: {},   // group -> その他の経穴・対応（記述）
+    careOther: {},   // group -> その他（経穴以外の対応）の記述
+    otherPoints: [], // その他の経穴（一覧表から選択。経穴名だけ、表の順）
   };
 }
 
@@ -73,6 +74,17 @@ function careSummary(r, g) {
   if (carePts(r, g).includes(CARE_OTHER)) pts.push(`その他（${r.careOther?.[g] || '記述なし'}）`);
   return pts.join('・');
 }
+
+// ---------- その他の経穴（一覧表から選ぶ） ----------
+const otCell = c => { const [label, color = ''] = c.split(':'); return { label, color, name: label.replace(/\(.*\)$/, '') }; };
+const OTHER_POINTS = [...new Set([
+  ...['yin', 'yang'].flatMap(s => OTHER_TABLE[s].rows.flatMap(r => [...r[2], ...r[3]].map(c => otCell(c).name))),
+  ...OTHER_TABLE.extra.map(([, n]) => n),
+])];   // 記録の並び順（表の順・重複なし）
+const otherPts = r => (r.otherPoints || []);
+// 選んだケア部位の経穴（表では「済」にする）
+const careDone = r => new Set((r.care || []).flatMap(g => CARE[g].flatMap(c => c.points.map(pointName))));
+let otherOpen = false;
 
 // ---------- 画面共通 ----------
 const $ = s => document.querySelector(s);
@@ -428,6 +440,7 @@ VIEWS.list = () => {
 
 // ---------- 3.x ケアする経穴 ----------
 VIEWS.care = () => {
+  otherOpen = false;   // 表は毎回閉じた状態で始める（選んだ経穴は名前で表示）
   const gs = Object.keys(GROUPS).filter(g => rec.care.includes(g));
   app.innerHTML = `
     <h1>ケアする経穴の表示</h1>
@@ -447,11 +460,12 @@ VIEWS.care = () => {
             }).join('')}
           </div>
           <div class="other-box" data-other-box="${g}" ${carePts(rec, g).includes(CARE_OTHER) ? '' : 'hidden'}>
-            <label>その他の経穴・対応（${g}）</label>
-            <textarea data-cother="${g}" rows="2" placeholder="例：合谷、ストレッチ指導 など">${esc(rec.careOther?.[g] || '')}</textarea>
+            <label>その他（経穴以外の対応）（${g}）</label>
+            <textarea data-cother="${g}" rows="2" placeholder="例：ストレッチ指導、テーピング など">${esc(rec.careOther?.[g] || '')}</textarea>
           </div>
         </div>
       </div>`).join('')}
+    ${otherHtml()}
     ${nrsHtml('painAfter', 'ケア後の痛みの状況')}
     <div class="actionbar">
       <button class="btn" data-go="list">← データ一覧</button>
@@ -459,6 +473,51 @@ VIEWS.care = () => {
       <button class="btn primary" data-action="save">4. データを保存 →</button>
     </div>`;
 };
+
+function otherHtml() {
+  const done = careDone(rec), sel = otherPts(rec);
+  const btn = c => {
+    const { label, color, name } = otCell(c);
+    const isDone = done.has(name), on = !isDone && sel.includes(name);
+    const shown = label.replace(/(\(.*\))$/, '<small>$1</small>');
+    return `<button class="ot-pt c-${color || 'k'} ${on ? 'on' : ''} ${isDone ? 'done' : ''}" data-opt="${name}" ${isDone ? 'disabled' : ''}>${shown}${isDone ? '<i>済</i>' : ''}</button>`;
+  };
+  const side = s => {
+    const t = OTHER_TABLE[s];
+    return `
+      <tr class="ot-head">
+        <th></th><th style="background:${t.color}">${t.label}</th>
+        ${t.heads.map(([h, c]) => `<th style="background:${c}">${h}</th>`).join('')}
+        ${OTHER_TABLE.youHeads.map(h => `<th style="background:${t.color}">${h}</th>`).join('')}
+      </tr>
+      ${t.rows.map(([el, organ, a, b]) => `
+      <tr>
+        <th style="background:${ELEMENT_COLOR[el]}">${el}</th><th class="organ">${organ}</th>
+        ${[...a, ...b].map((c, i) => `<td class="${i === 5 ? 'sep' : ''}">${btn(c)}</td>`).join('')}
+      </tr>`).join('')}`;
+  };
+  return `
+    <div class="pick-pts other-pts">
+      <div class="other-top">
+        <button class="btn" data-otoggle>${otherOpen ? '▲ 表を閉じる' : '▼ その他の経穴'}</button>
+        <div class="other-sel"><b>その他の経穴：</b><span id="other-sel">${sel.filter(n => !done.has(n)).join('、') || 'なし'}</span></div>
+      </div>
+      <div class="ot-wrap" ${otherOpen ? '' : 'hidden'}>
+        <p class="note">押すと選択、もう一度押すと解除（複数可）。「済」は上のケア部位の経穴です。</p>
+        <div class="ot-scroll"><table class="ot">
+          <colgroup><col class="c-el"><col class="c-org">${'<col>'.repeat(10)}</colgroup>
+          <tr class="ot-title"><th colspan="2"></th><th colspan="5">五兪穴・五行穴</th><th colspan="5" class="sep">五要穴</th></tr>
+          ${side('yin')}
+          ${side('yang')}
+          <tr class="ot-extra"><th colspan="2"></th><td colspan="10">
+            ${OTHER_TABLE.extra.map(([k, n]) => `<span>${k}：${btn(n)}</span>`).join('')}
+            <span class="ot-note">${OTHER_TABLE.note}</span>
+          </td></tr>
+        </table></div>
+        <div class="ot-legend"><span class="c-r">母＝赤</span><span class="c-b">子＝青</span><span class="c-g">自＝緑</span></div>
+      </div>
+    </div>`;
+}
 
 // ---------- 4. 保存・終了 ----------
 VIEWS.done = () => {
@@ -487,6 +546,7 @@ VIEWS.done = () => {
       <dt>チェック数</dt><dd>${Object.keys(GROUPS).map(g => `${g}:${GROUP_ITEMS[g].filter(i => itemValue(r, i) === '✓').length}`).join(' ／ ')}</dd>
       <dt>ケア部位</dt><dd>${r.care.join('・') || 'なし'}</dd>
       ${r.care.map(g => `<dt>ケア経穴 ${g}</dt><dd>${esc(careSummary(r, g)) || '未選択'}</dd>`).join('')}
+      <dt>その他の経穴</dt><dd>${esc(otherPts(r).join('、')) || 'なし'}</dd>
     </dl></div>
     <div class="actionbar">
       <button class="btn" data-action="edit-current">この記録を修正</button>
@@ -510,6 +570,8 @@ async function saveRecord() {
     if (carePts(rec, g).includes(CARE_OTHER) && rec.careOther?.[g]?.trim()) co[g] = rec.careOther[g].trim();
   });
   rec.carePoints = cp; rec.careOther = co;
+  const done = careDone(rec);   // ケア部位の経穴と重なるものは記録しない
+  rec.otherPoints = OTHER_POINTS.filter(n => otherPts(rec).includes(n) && !done.has(n));
   records[rec.id] = { ...structuredClone(rec), _pending: true };
   store.set('mt_records', records);
   dirty = false;
@@ -525,7 +587,8 @@ function sheetHeaders() {
     ...ALL_ITEMS.map(i => `${i.move.g}_${i.label}`),
     ...Object.keys(GROUPS).map(g => `チェック数_${g}`), 'ケア部位',
     ...Object.keys(GROUPS).flatMap(g => [`ケア経穴_${g}`, `その他記述_${g}`]),
-    'NRS_主訴の痛み', 'NRS_ケア後の痛み', '主訴', '職業', '職業メモ'];   // 既存の列がずれないよう、新しい列は必ず右端に足す
+    'NRS_主訴の痛み', 'NRS_ケア後の痛み', '主訴', '職業', '職業メモ',
+    'その他の経穴'];   // 既存の列がずれないよう、新しい列は必ず右端に足す
 }
 function sheetRow(r) {
   const b = r.basic;
@@ -538,7 +601,8 @@ function sheetRow(r) {
     ...Object.keys(GROUPS).map(g => GROUP_ITEMS[g].filter(i => itemValue(r, i) === '✓').length),
     r.care.join('・'),
     ...Object.keys(GROUPS).flatMap(g => [carePts(r, g).join('・'), carePts(r, g).includes(CARE_OTHER) ? (r.careOther?.[g] || '') : '']),
-    r.painBefore ?? '', r.painAfter ?? '', b.complaint ?? '', b.job ?? '', b.jobMemo ?? ''];
+    r.painBefore ?? '', r.painAfter ?? '', b.complaint ?? '', b.job ?? '', b.jobMemo ?? '',
+    otherPts(r).join('、')];
 }
 function stripLocal(r) { const { _pending, ...rest } = r; return rest; }
 
@@ -770,6 +834,22 @@ document.addEventListener('click', async e => {
       box.hidden = !on;
       if (on) box.querySelector('textarea').focus();
     }
+    return;
+  }
+  if ('otoggle' in d) {
+    otherOpen = !otherOpen;
+    $('.ot-wrap').hidden = !otherOpen;
+    t.textContent = otherOpen ? '▲ 表を閉じる' : '▼ その他の経穴';
+    return;
+  }
+  if (d.opt) {
+    const cur = otherPts(rec), n = d.opt;
+    rec.otherPoints = OTHER_POINTS.filter(x => x === n ? !cur.includes(n) : cur.includes(x));
+    dirty = true;
+    const on = rec.otherPoints.includes(n);
+    document.querySelectorAll(`[data-opt="${n}"]`).forEach(b => b.classList.toggle('on', on));   // 同じ経穴は両方連動
+    const done = careDone(rec);
+    $('#other-sel').textContent = rec.otherPoints.filter(x => !done.has(x)).join('、') || 'なし';
     return;
   }
   if (d.hsel) {
