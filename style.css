@@ -245,3 +245,32 @@ h2 { font-size: 18px; margin: 20px 0 8px; }
 .nrs-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 2px; }
 .editor-field { background: #fff4e0; border: 1px solid #f3d6a2; border-radius: 10px; padding: 10px 12px; }
 body.typing .actionbar { display: none; }   /* キーボード表示中は下のボタンを隠す */
+
+/* ---- その他の経穴（一覧表） ---- */
+.other-pts { margin-bottom: 18px; }   /* 下の「ケア後の痛み」と、経穴の枠どうしと同じだけ離す */
+.other-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.other-sel { font-size: 15px; }
+.ot-wrap .note { margin: 10px 0 6px; }
+.ot-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.ot { width: 100%; min-width: 720px; border-collapse: collapse; table-layout: fixed; font-size: 15px; }
+.ot col.c-el { width: 34px; } .ot col.c-org { width: 52px; }
+.ot th, .ot td { border: 1px solid #1d2420; padding: 0; text-align: center; height: 44px; }
+.ot th { font-weight: 700; font-size: 14px; color: #1d2420; }
+.ot .organ { background: #fff; font-size: 15px; }
+.ot .sep { border-left: 3px double #1d2420; }
+.ot-title th { height: 36px; font-size: 16px; background: #fff; }
+.ot-title th:first-child { border: none; }
+.ot-head th:first-child { background: #fff; border-left: none; }
+.ot-pt { width: 100%; height: 100%; min-height: 44px; border: none; background: #fff; font: inherit; font-size: 15px; font-weight: 600; padding: 0 2px; cursor: pointer; position: relative; color: #1d2420; }
+.ot-pt small { font-size: 11px; }
+.ot-pt.c-r, .ot-legend .c-r { color: #E00000; }
+.ot-pt.c-b, .ot-legend .c-b { color: #2E5BFF; }
+.ot-pt.c-g, .ot-legend .c-g { color: #1A9E1A; }
+.ot-pt.on { background: var(--hit); color: #fff; }
+.ot-pt.done { background: #E7EAE8; color: #9AA0A6; cursor: default; }
+.ot-pt.done i { position: absolute; top: 1px; right: 3px; font-style: normal; font-size: 10px; font-weight: 800; color: #5B6560; }
+.ot-extra td { text-align: left; padding: 4px 8px; }
+.ot-extra span { display: inline-flex; align-items: center; gap: 4px; margin-right: 14px; font-size: 14px; }
+.ot-extra .ot-pt { width: 72px; min-height: 40px; border: 1px solid #c9d1cc; border-radius: 6px; }
+.ot-extra .ot-note { color: var(--muted); font-size: 12px; margin-left: auto; }
+.ot-legend { display: flex; gap: 18px; margin-top: 8px; font-weight: 700; }
